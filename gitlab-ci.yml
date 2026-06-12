@@ -1,0 +1,3 @@
+test:
+  script:
+    - echo "Pipeline OK depuis mon PC 3erfa"
