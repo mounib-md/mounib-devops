@@ -12,3 +12,4 @@ terraform_apply:
     - terraform validate
     - terraform plan
     - terraform apply -auto-approve -input=false
+    - terraform output -json > ../ansible/tf_output.json
