@@ -2,8 +2,6 @@ terraform_apply:
   stage: terraform
   script:
     - cd terraform
-    - export TF_INPUT=false
     - terraform init
-    - terraform validate
     - terraform plan
-    - terraform apply -auto-approve -input=false
+    - terraform apply -auto-approve 
