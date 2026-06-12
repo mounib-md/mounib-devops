@@ -19,8 +19,7 @@ block_device {
 }
 # ✅ WORKER(S)
 resource "openstack_compute_instance_v2" "worker" {
-  count       = 1
-  name        = "vm-worker-${count.index}"
+  name        = "vm-worker-"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
   key_pair    = "mili-ssh"
