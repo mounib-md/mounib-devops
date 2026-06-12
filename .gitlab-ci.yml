@@ -1,21 +1,10 @@
 stages:
-  - validate
-  - plan
+  - terraform
 
-image:
-  name: hashicorp/terraform:1.7
-  entrypoint: [""]
-
-before_script:
-  - cd terraform
-  - terraform init
-
-validate:
-  stage: validate
+terraform_apply:
+  stage: terraform
   script:
+    - cd terraform
+    - terraform init
     - terraform validate
-
-plan:
-  stage: plan
-  script:
     - terraform plan
