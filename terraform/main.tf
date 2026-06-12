@@ -1,5 +1,4 @@
-
-esource "openstack_compute_instance_v2" "master" {
+resource "openstack_compute_instance_v2" "master" {
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
