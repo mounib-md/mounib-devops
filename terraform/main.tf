@@ -7,8 +7,16 @@ resource "openstack_compute_instance_v2" "master" {
   network {
     name = "Public"
   }
-}
 
+block_device {
+    uuid                  = "911b951f-04c3-41ba-8b7c-f49c9ad3c08e"
+    source_type           = "image"
+    destination_type      = "volume"
+    volume_size           = 20
+    boot_index            = 0
+    delete_on_termination = true
+  }
+}
 # ✅ WORKER(S)
 resource "openstack_compute_instance_v2" "worker" {
   count       = 1
@@ -20,9 +28,8 @@ resource "openstack_compute_instance_v2" "worker" {
   network {
     name = "Public"
   }
-}
 
-  key_pair = "mili-ssh"
+
 
 block_device {
     uuid                  = "911b951f-04c3-41ba-8b7c-f49c9ad3c08e"
