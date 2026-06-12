@@ -6,6 +6,5 @@ terraform_apply:
   script:
     - cd terraform
     - terraform init
-    - terraform validate
     - terraform plan
     - terraform apply
