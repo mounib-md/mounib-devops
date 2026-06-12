@@ -1,3 +1,21 @@
-test:
+stages:
+  - validate
+  - plan
+
+image:
+  name: hashicorp/terraform:1.7
+  entrypoint: [""]
+
+before_script:
+  - cd terraform
+  - terraform init
+
+validate:
+  stage: validate
   script:
-    - echo "Pipeline OK depuis mon PC 3erfa"
+    - terraform validate
+
+plan:
+  stage: plan
+  script:
+    - terraform plan
