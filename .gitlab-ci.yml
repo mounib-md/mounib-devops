@@ -1,7 +1,14 @@
+stages:
+  - terraform
+
+variables:
+  TF_INPUT: "false"
+
 terraform_apply:
   stage: terraform
   script:
-    
+    - cd terraform
     - terraform init
+    - terraform validate
     - terraform plan
-    - terraform apply -auto-approve 
+    - terraform apply -auto-approve -input=false
