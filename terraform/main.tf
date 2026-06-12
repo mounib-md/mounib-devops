@@ -1,11 +1,27 @@
-resource "openstack_compute_instance_v2" "vm1" {
-  name            = "vm-terraform"
-  image_name      = "Ubuntu-server24"
-  flavor_name     = "medium"
+
+esource "openstack_compute_instance_v2" "master" {
+  name        = "vm-master"
+  image_name  = "Ubuntu-server24"
+  flavor_name = "medium"
+  key_pair    = "mili-ssh"
 
   network {
     name = "Public"
   }
+}
+
+# ✅ WORKER(S)
+resource "openstack_compute_instance_v2" "worker" {
+  count       = 1
+  name        = "vm-worker-${count.index}"
+  image_name  = "Ubuntu-server24"
+  flavor_name = "medium"
+  key_pair    = "mili-ssh"
+
+  network {
+    name = "Public"
+  }
+}
 
   key_pair = "mili-ssh"
 
