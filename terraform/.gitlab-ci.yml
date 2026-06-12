@@ -1,0 +1,7 @@
+terraform_apply:
+  stage: terraform
+  script:
+    - cd terraform
+    - terraform init
+    - terraform plan
+    - terraform apply -auto-approve 
