@@ -18,7 +18,6 @@ terraform_apply:
     paths:
       - ansible/tf_output.json 
     expire_in: 1 hour
-
 ansible:
   stage: ansible
 
@@ -29,10 +28,10 @@ ansible:
 
   script:
     - cd ansible
-    - ls  (debug → voir fichier)
+    - ls
     - chmod +x inventory.py
     - sleep 30
     - ansible-playbook -i inventory.py playbook.yml
 
   dependencies:
-    - terraform_apply 
+    - terraform_apply
