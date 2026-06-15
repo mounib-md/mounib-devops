@@ -30,7 +30,7 @@ ansible:
     - cd ansible
     - ls
     - chmod +x inventory.py
-    - sleep 30
+    - sleep 90
     - ansible-playbook -i inventory.py playbook.yml
 
   dependencies:
