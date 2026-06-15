@@ -1,6 +1,6 @@
 stages:
   - terraform
-
+  - asnible
 variables:
   TF_INPUT: "false"
 
@@ -13,3 +13,11 @@ terraform_apply:
     - terraform plan
     - terraform apply -auto-approve -input=false
     - terraform output -json > ../ansible/tf_output.json
+ 
+ansible:
+  stage: ansible
+  script:
+    - cd ../ansible
+    - chmod +x inventory.py || true
+    - ansible-playbook -i inventory.ini playbook.yml
+
