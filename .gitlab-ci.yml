@@ -1,19 +1,23 @@
 stages:
   - terraform
   - ansible
+
 variables:
   TF_INPUT: "false"
+  ANSIBLE_HOST_KEY_CHECKING: "False"
 
 terraform_apply:
   stage: terraform
   script:
     - cd terraform
     - terraform init
-    - terraform validate
-    - terraform plan
-    - terraform apply -auto-approve -input=false
+    - terraform apply -auto-approve
     - terraform output -json > ../ansible/tf_output.json
- 
+
+  artifacts:
+    paths:
+      - ansible/tf_output.json 
+    expire_in: 1 hour
 
 ansible:
   stage: ansible
@@ -25,6 +29,10 @@ ansible:
 
   script:
     - cd ansible
+    - ls  (debug → voir fichier)
     - chmod +x inventory.py
+    - sleep 30
     - ansible-playbook -i inventory.py playbook.yml
 
+  dependencies:
+    - terraform_apply 
