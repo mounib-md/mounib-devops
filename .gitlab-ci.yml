@@ -17,7 +17,7 @@ terraform_apply:
 ansible:
   stage: ansible
   script:
-    - cd ../ansible
+    - cd ansible
     - chmod +x inventory.py || true
     - ansible-playbook -i inventory.ini playbook.yml
 
