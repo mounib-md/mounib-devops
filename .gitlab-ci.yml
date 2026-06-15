@@ -14,10 +14,17 @@ terraform_apply:
     - terraform apply -auto-approve -input=false
     - terraform output -json > ../ansible/tf_output.json
  
+
 ansible:
   stage: ansible
+
+  before_script:
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+
   script:
     - cd ansible
-    - chmod +x inventory.py || true
-    - ansible-playbook -i inventory.ini playbook.yml
+    - chmod +x inventory.py
+    - ansible-playbook -i inventory.py playbook.yml
 
