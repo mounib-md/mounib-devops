@@ -2,7 +2,7 @@ resource "openstack_compute_instance_v2" "master" {
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
-  key_pair    = "mili-ssh"
+  key_pair    = "ssh-runner"
 
   network {
     name = "Public"
@@ -22,7 +22,7 @@ resource "openstack_compute_instance_v2" "worker" {
   name        = "vm-worker-"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
-  key_pair    = "mili-ssh"
+  key_pair    = "ssh-runner"
 
   network {
     name = "Public"
