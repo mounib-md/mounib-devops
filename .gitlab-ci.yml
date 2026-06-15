@@ -1,6 +1,6 @@
 stages:
   - terraform
-  - asnible
+  - ansible
 variables:
   TF_INPUT: "false"
 
