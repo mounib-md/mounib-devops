@@ -1,0 +1,174 @@
+
+############################################
+# 1. PREPARATION TOUS LES NODES
+############################################
+- name: Prepare all nodes
+  hosts: all
+  become: yes
+
+  tasks:
+
+    - name: Disable swap
+      command: swapoff -a
+
+    - name: Remove swap from fstab
+      replace:
+        path: /etc/fstab
+        regexp: '.*swap.*'
+        replace: ''
+
+    - name: Install dependencies
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+        state: present
+        update_cache: yes
+
+    ############################################
+    # CONTAINERD (TRÈS IMPORTANT)
+    ############################################
+
+    - name: Install containerd
+      apt:
+        name: containerd
+        state: present
+
+    - name: Create containerd config directory
+      file:
+        path: /etc/containerd
+        state: directory
+
+    - name: Generate containerd config
+      shell: containerd config default > /etc/containerd/config.toml
+
+    - name: Fix systemd cgroup
+      replace:
+        path: /etc/containerd/config.toml
+        regexp: 'SystemdCgroup = false'
+        replace: 'SystemdCgroup = true'
+
+    - name: Restart containerd
+      systemd:
+        name: containerd
+        state: restarted
+        enabled: yes
+
+    ############################################
+    # KERNEL + NETWORK
+    ############################################
+
+    - name: Load br_netfilter module
+      modprobe:
+        name: br_netfilter
+        state: present
+
+    - name: Enable bridge-nf-call-iptables
+      sysctl:
+        name: net.bridge.bridge-nf-call-iptables
+        value: "1"
+        state: present
+
+    - name: Enable IP forwarding
+      sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        state: present
+        reload: yes
+
+    ############################################
+    # INSTALL KUBERNETES
+    ############################################
+
+    - name: Create keyring directory
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+
+    - name: Add Kubernetes key
+      shell: |
+        curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key \
+        | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+    - name: Add Kubernetes repo
+      shell: |
+        echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] \
+        https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /" \
+        > /etc/apt/sources.list.d/kubernetes.list
+
+    - name: Install kubelet, kubeadm, kubectl
+      apt:
+        name:
+          - kubelet
+          - kubeadm
+          - kubectl
+        state: present
+        update_cache: yes
+
+    - name: Hold Kubernetes packages
+      command: apt-mark hold kubelet kubeadm kubectl
+
+
+############################################
+# 2. INITIALISATION MASTER
+############################################
+- name: Initialize master
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Init Kubernetes cluster
+      command: kubeadm init --pod-network-cidr=192.168.0.0/16
+      register: kubeadm_init
+
+    - name: Create kubeconfig directory
+      file:
+        path: /root/.kube
+        state: directory
+
+    - name: Copy admin.conf
+      copy:
+        src: /etc/kubernetes/admin.conf
+        dest: /root/.kube/config
+        remote_src: yes
+
+     
+    - name: Generate join command
+      command: kubeadm token create --print-join-command
+      register: join_cmd
+
+    - name: Set join command fact
+      set_fact:
+       join_command: "{{ join_cmd.stdout }}"
+
+
+############################################
+# 3. INSTALL CALICO NETWORK
+############################################
+- name: Install network plugin
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Apply Calico
+      command: kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+
+############################################
+# 4. JOIN WORKERS
+############################################
+- name: Join workers
+  hosts: workers
+  become: yes
+
+  tasks:
+
+    - name: Join cluster
+      command: "{{ hostvars[groups['master'][0]].join_command }}"
+

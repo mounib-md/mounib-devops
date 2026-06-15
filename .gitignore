@@ -1,0 +1,19 @@
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Sensitive files
+*.pem
+*.key
+*.bin
+root@*
+
+# OS / editor
+*.swp
+*.tmp
+.DS_Store
+
+# Ansible
+*.retry
+

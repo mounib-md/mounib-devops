@@ -1,0 +1,231 @@
+
+############################################
+# 1. PREPARATION TOUS LES NODES
+############################################
+- name: Prepare all nodes
+  hosts: all
+  become: yes
+
+  tasks:
+
+    - name: Disable swap
+      command: swapoff -a
+
+    - name: Remove swap from fstab
+      replace:
+        path: /etc/fstab
+        regexp: '.*swap.*'
+        replace: ''
+
+    - name: Install dependencies
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+        state: present
+        update_cache: yes
+
+############################################
+# CONTAINERD
+############################################
+
+    - name: Install containerd
+      apt:
+        name: containerd
+        state: present
+
+    - name: Create containerd dir
+      file:
+        path: /etc/containerd
+        state: directory
+
+    - name: Generate containerd config
+      shell: containerd config default > /etc/containerd/config.toml
+
+    - name: Enable SystemdCgroup
+      replace:
+        path: /etc/containerd/config.toml
+        regexp: 'SystemdCgroup = false'
+        replace: 'SystemdCgroup = true'
+
+    - name: Restart containerd
+      systemd:
+        name: containerd
+        state: restarted
+        enabled: yes
+
+############################################
+# KERNEL + NETWORK
+############################################
+
+    - name: Load br_netfilter
+      modprobe:
+        name: br_netfilter
+        state: present
+
+    - name: Enable bridge iptables
+      sysctl:
+        name: net.bridge.bridge-nf-call-iptables
+        value: "1"
+        state: present
+
+    - name: Enable IP forward
+      sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        state: present
+        reload: yes
+
+############################################
+# INSTALL KUBERNETES
+############################################
+
+    - name: Create keyring
+      file:
+        path: /etc/apt/keyrings
+        state: directory
+
+    - name: Add Kubernetes key
+      shell: |
+        curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key \
+        | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+    - name: Add Kubernetes repo
+      shell: |
+        echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /" > /etc/apt/sources.list.d/kubernetes.list
+
+    - name: Install kubelet kubeadm kubectl
+      apt:
+        name:
+          - kubelet
+          - kubeadm
+          - kubectl
+        state: present
+        update_cache: yes
+
+    - name: Hold packages
+      command: apt-mark hold kubelet kubeadm kubectl
+
+############################################
+# 2. MASTER INIT
+############################################
+- name: Initialize master
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Init cluster
+      command: kubeadm init --pod-network-cidr=192.168.0.0/16
+
+    - name: Configure kubectl
+      shell: |
+        mkdir -p /root/.kube
+        cp /etc/kubernetes/admin.conf /root/.kube/config
+
+    - name: Generate join command
+      command: kubeadm token create --print-join-command
+      register: join_cmd
+
+    - name: Set join command
+      set_fact:
+        join_command: "{{ join_cmd.stdout }}"
+
+############################################
+# 3. CALICO
+############################################
+- name: Install network
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Apply Calico
+      command: kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+############################################
+# 4. JOIN WORKERS
+############################################
+- name: Join workers
+  hosts: workers
+  become: yes
+
+  tasks:
+
+    - name: Join cluster
+      command: "{{ hostvars[groups['master'][0]].join_command }}"
+
+############################################
+# 5. INSTALL HELM
+############################################
+- name: Install Helm
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Download Helm
+      get_url:
+        url: https://get.helm.sh/helm-v3.14.0-linux-amd64.tar.gz
+        dest: /tmp/helm.tar.gz
+
+    - name: Extract Helm
+      unarchive:
+        src: /tmp/helm.tar.gz
+        dest: /tmp/
+        remote_src: yes
+
+    - name: Move Helm
+      command: mv /tmp/linux-amd64/helm /usr/local/bin/helm
+
+    - name: Set permission
+      file:
+        path: /usr/local/bin/helm
+        mode: '0755'
+
+############################################
+# 6. INSTALL ARGOCD (FIXED)
+############################################
+- name: Install ArgoCD
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Create namespace
+      command: kubectl create namespace argocd
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      ignore_errors: yes
+
+    - name: Install ArgoCD (server-side)
+      command: >
+        kubectl apply --server-side -n argocd
+        -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Wait for ArgoCD
+      pause:
+        seconds: 40
+
+############################################
+# 7. EXPOSE ARGOCD
+############################################
+- name: Expose ArgoCD
+  hosts: master
+  become: yes
+
+  tasks:
+
+    - name: Patch service NodePort
+      command: >
+        kubectl patch svc argocd-server -n argocd
+        -p '{"spec": {"type": "NodePort"}}'
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
