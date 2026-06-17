@@ -1,5 +1,6 @@
+
 image:
-  repository: nginx
+  repository: registry.gitlab.com/root/milibilel   ✅
   tag: latest
 
 replicaCount: 2
