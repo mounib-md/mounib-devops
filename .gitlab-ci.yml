@@ -34,7 +34,7 @@ ansible:
   image: alpine:latest
 
   before_script:
-    - apk add --no-cache openssh-client ansible
+    - apt-get update -y
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
