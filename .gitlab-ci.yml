@@ -2,7 +2,7 @@ stages:
   - terraform
   - ansible
   - build
-
+  - deploy
 variables:
   TF_INPUT: "false"
   ANSIBLE_HOST_KEY_CHECKING: "False"
@@ -50,3 +50,17 @@ build:
     - docker build -t $CI_REGISTRY_IMAGE:latest .
     - docker push $CI_REGISTRY_IMAGE:latest
 
+deploy:
+  stage: deploy
+  image: alpine
+
+  script:
+    - apk add git
+    - git clone https://gitlab.com/<repo-helm>.git
+    - cd repo-helm
+
+    - sed -i "s/tag:.*/tag: $CI_COMMIT_SHA/" values.yaml
+
+    - git add values.yaml
+    - git commit -m "update image $CI_COMMIT_SHA"
+    - git push
