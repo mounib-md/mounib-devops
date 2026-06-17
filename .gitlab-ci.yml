@@ -13,22 +13,29 @@ variables:
 ############################################
 terraform_apply:
   stage: terraform
+  image: hashicorp/terraform:latest
+
   script:
     - cd terraform
     - terraform init
     - terraform apply -auto-approve
     - terraform output -json > ../ansible/tf_output.json
+
   artifacts:
     paths:
       - ansible/tf_output.json
     expire_in: 1 hour
+
 
 ############################################
 # ANSIBLE
 ############################################
 ansible:
   stage: ansible
+  image: alpine:latest
+
   before_script:
+    - apk add --no-cache openssh-client ansible
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
@@ -41,6 +48,7 @@ ansible:
 
   dependencies:
     - terraform_apply
+
 
 ############################################
 # BUILD DOCKER IMAGE
@@ -57,8 +65,9 @@ build:
     - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
 
+
 ############################################
-# DEPLOY (GITOPS HELM UPDATE)
+# DEPLOY (GITOPS ARGOCD)
 ############################################
 deploy:
   stage: deploy
@@ -67,8 +76,8 @@ deploy:
   script:
     - apk add --no-cache git
 
-    - git config --global user.email "milibilel@gmail.com"
-    - git config --global user.name "Bilel Mili"
+    - git config --global user.email "ci@gitlab.com"
+    - git config --global user.name "gitlab-ci"
 
     - git clone git@devops-gitlab.topnet.tn:root/milibilel.git
     - cd milibilel
