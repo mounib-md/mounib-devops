@@ -70,7 +70,7 @@ build:
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
 
 ############################################
-# DEPLOY (GITOPS ARGOCD)
+# DEPLOY (FIX FINAL)
 ############################################
 deploy:
   stage: deploy
@@ -84,15 +84,17 @@ deploy:
     - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
 
   script:
-    - git config --global user.email "milibilel@gmail.com"
-    - git config --global user.name "Bilel Mili"
+    - |
+      set -e
 
-    - git clone git@devops-gitlab.topnet.tn:root/milibilel.git
-    - cd milibilel
+      git config --global user.email "milibilel@gmail.com"
+      git config --global user.name "Bilel Mili"
 
-    - sed -i "s/tag:.*/tag: $CI_COMMIT_SHA/" values.yaml
+      git clone git@devops-gitlab.topnet.tn:root/milibilel.git
+      cd milibilel
 
-    - git add values.yaml
-    - git commit -m "update image $CI_COMMIT_SHA" || echo "no changes"
-    - git push
+      sed -i "s/tag:.*/tag: ${CI_COMMIT_SHA}/" values.yaml
 
+      git add values.yaml
+      git commit -m "update image ${CI_COMMIT_SHA}" || echo "no changes"
+      git push
