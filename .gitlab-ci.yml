@@ -1,6 +1,7 @@
 stages:
   - terraform
   - ansible
+  - build
 
 variables:
   TF_INPUT: "false"
@@ -35,3 +36,17 @@ ansible:
 
   dependencies:
     - terraform_apply
+
+build:
+  stage: build
+  image: docker:latest
+
+  services:
+    - docker:dind
+
+  script:
+    - cd docker-app   
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - docker build -t $CI_REGISTRY_IMAGE:latest .
+    - docker push $CI_REGISTRY_IMAGE:latest
+
