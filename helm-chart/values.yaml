@@ -1,6 +1,5 @@
-
 image:
-  repository: registry.gitlab.com/root/milibilel   ✅
+  repository: devops-gitlab.topnet.tn:5050/root/milibilel
   tag: latest
 
 replicaCount: 2

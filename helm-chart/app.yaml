@@ -7,7 +7,7 @@ spec:
   project: default
 
   source:
-    repoURL: http://devops-gitlab.topnet.tn/root/milibilel.git
+    repoURL: https://devops-gitlab.topnet.tn/root/milibilel.git
     targetRevision: main
     path: helm-chart
 
