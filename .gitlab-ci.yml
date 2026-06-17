@@ -31,13 +31,6 @@ terraform_apply:
 ############################################
 ansible:
   stage: ansible
-  image: alpine:latest
-
-  before_script:
-    - mkdir -p ~/.ssh
-    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
-    - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
 
   script:
     - cd ansible
