@@ -26,7 +26,6 @@ terraform_apply:
       - ansible/tf_output.json
     expire_in: 1 hour
 
-
 ############################################
 # ANSIBLE
 ############################################
@@ -39,6 +38,7 @@ ansible:
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
 
   script:
     - cd ansible
@@ -49,22 +49,25 @@ ansible:
   dependencies:
     - terraform_apply
 
-
 ############################################
 # BUILD DOCKER IMAGE
 ############################################
 build:
   stage: build
   image: docker:latest
+
   services:
     - docker:dind
+
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
 
   script:
     - cd docker-app
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
     - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-
 
 ############################################
 # DEPLOY (GITOPS ARGOCD)
@@ -73,9 +76,14 @@ deploy:
   stage: deploy
   image: alpine:latest
 
-  script:
-    - apk add --no-cache git
+  before_script:
+    - apk add --no-cache git openssh
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
 
+  script:
     - git config --global user.email "milibilel@gmail.com"
     - git config --global user.name "Bilel Mili"
 
@@ -87,3 +95,4 @@ deploy:
     - git add values.yaml
     - git commit -m "update image $CI_COMMIT_SHA" || echo "no changes"
     - git push
+
