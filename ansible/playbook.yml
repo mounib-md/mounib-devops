@@ -229,3 +229,23 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
+    - name: Wait for ArgoCD secret
+      command: kubectl get secret argocd-initial-admin-secret -n argocd
+      register: secret_check
+      retries: 10
+      delay: 10
+      until: secret_check.rc == 0
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Get ArgoCD admin password
+      shell: |
+        kubectl -n argocd get secret argocd-initial-admin-secret \
+        -o jsonpath="{.data.password}" | base64 -d
+      register: argocd_password
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Show ArgoCD password
+      debug:
+        msg: "ArgoCD admin password: {{ argocd_password.stdout }}"
