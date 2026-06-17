@@ -49,15 +49,17 @@ build:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
     - docker build -t $CI_REGISTRY_IMAGE:latest .
     - docker push $CI_REGISTRY_IMAGE:latest
-
 deploy:
   stage: deploy
-  image: alpine
+  image: alpine:latest
 
   script:
-    - apk add git
-    - git clone https://gitlab.com/<repo-helm>.git
-    - cd repo-helm
+    - apk add --no-cache git
+    - git config --global user.email "milibilel@gmail.com"
+    - git config --global user.name "Bilel Mili"
+
+    - git clone git@devops-gitlab.topnet.tn:root/milibilel.git 
+    - cd helm-repo
 
     - sed -i "s/tag:.*/tag: $CI_COMMIT_SHA/" values.yaml
 
