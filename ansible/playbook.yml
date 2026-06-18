@@ -1,4 +1,3 @@
----
 ############################################
 # 1. PREPARATION ALL NODES
 ############################################
@@ -8,10 +7,7 @@
 
   tasks:
     - name: Wait for SSH
-      wait_for:
-        host: "{{ inventory_hostname }}"
-        port: 22
-        delay: 10
+      wait_for_connection:
         timeout: 300
 
     - name: Disable swap
@@ -31,16 +27,15 @@
           - ca-certificates
           - curl
           - gnupg
-          
         state: present
         update_cache: yes
-    
+
     - name: Load kernel module br_netfilter
       modprobe:
         name: br_netfilter
         state: present
 
-    - name: Enable bridge IPv4 forwarding
+    - name: Enable IP forwarding
       sysctl:
         name: net.ipv4.ip_forward
         value: "1"
@@ -56,7 +51,6 @@
   become: yes
 
   tasks:
-
     - name: Install containerd
       apt:
         name: containerd
@@ -92,11 +86,10 @@
   hosts: all
   become: yes
 
-
   tasks:
-
     - name: Add Kubernetes repo key
       shell: |
+        mkdir -p /etc/apt/keyrings
         curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key \
         | gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
       args:
@@ -130,7 +123,6 @@
   become: yes
 
   tasks:
-
     - name: Init cluster
       command: kubeadm init --pod-network-cidr=192.168.0.0/16
       args:
@@ -164,7 +156,6 @@
   become: yes
 
   tasks:
-
     - name: Join cluster
       command: "{{ hostvars[groups['master'][0]].join_command }}"
       args:
@@ -179,7 +170,6 @@
   become: yes
 
   tasks:
-
     - name: Apply Calico
       command: kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
       environment:
@@ -194,7 +184,6 @@
   become: yes
 
   tasks:
-
     - name: Download Helm
       get_url:
         url: https://get.helm.sh/helm-v3.14.0-linux-amd64.tar.gz
@@ -215,6 +204,29 @@
 
 
 ############################################
+# 7.5 PYTHON K8S ENV (IMPORTANT)
+############################################
+- name: Prepare Kubernetes Python environment
+  hosts: master
+  become: yes
+
+  tasks:
+    - name: Install python venv
+      apt:
+        name:
+          - python3-venv
+          - python3-pip
+        state: present
+        update_cache: yes
+
+    - name: Create virtualenv
+      command: python3 -m venv /opt/ansible-venv
+
+    - name: Install kubernetes libs
+      command: /opt/ansible-venv/bin/pip install kubernetes openshift
+
+
+############################################
 # 8. ARGOCD INSTALL
 ############################################
 - name: Install ArgoCD
@@ -224,7 +236,6 @@
     ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
-
     - name: Create namespace
       kubernetes.core.k8s:
         name: argocd
@@ -247,7 +258,6 @@
   become: yes
 
   tasks:
-
     - name: Wait pods ready
       shell: kubectl get pods -n argocd | grep argocd
       register: argo_status
@@ -259,11 +269,13 @@
 
 
 ############################################
-# 10. EXPOSE ARGOCD + PASSWORD
+# 10. EXPOSE + PASSWORD
 ############################################
 - name: Expose ArgoCD
   hosts: master
   become: yes
+  vars:
+    ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
 
@@ -279,16 +291,7 @@
           spec:
             type: NodePort
 
-    - name: Wait admin secret
-      shell: kubectl get secret argocd-initial-admin-secret -n argocd
-      register: secret_check
-      retries: 20
-      delay: 10
-      until: secret_check.rc == 0
-      environment:
-        KUBECONFIG: /etc/kubernetes/admin.conf
-
-    - name: Get ArgoCD password
+    - name: Get password
       shell: |
         kubectl get secret argocd-initial-admin-secret -n argocd \
         -o jsonpath="{.data.password}" | base64 -d
