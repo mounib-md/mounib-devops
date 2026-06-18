@@ -220,6 +220,8 @@
 - name: Install ArgoCD
   hosts: master
   become: yes
+  vars:
+    ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
 
