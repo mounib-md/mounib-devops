@@ -1,6 +1,6 @@
----
+
 ############################################
-# 1. PREPARATION ALL NODES
+# 1. PREPARATION TOUS LES NODES
 ############################################
 - name: Prepare all nodes
   hosts: all
@@ -12,7 +12,6 @@
 
     - name: Disable swap
       command: swapoff -a
-      changed_when: false
 
     - name: Remove swap from fstab
       replace:
@@ -20,55 +19,34 @@
         regexp: '.*swap.*'
         replace: ''
 
-    - name: Install base packages
+    - name: Install dependencies
       apt:
         name:
-          - apt update -y
           - apt-transport-https
           - ca-certificates
           - curl
           - gnupg
         state: present
         update_cache: yes
-    - 
-    - name: Load kernel module br_netfilter
-      modprobe:
-        name: br_netfilter
-        state: present
-
-    - name: Enable bridge IPv4 forwarding
-      sysctl:
-        name: net.ipv4.ip_forward
-        value: "1"
-        state: present
-        reload: yes
-
 
 ############################################
-# 2. CONTAINERD
+# CONTAINERD
 ############################################
-- name: Install containerd
-  hosts: all
-  become: yes
-
-  tasks:
 
     - name: Install containerd
       apt:
         name: containerd
         state: present
 
-    - name: Create config directory
+    - name: Create containerd dir
       file:
         path: /etc/containerd
         state: directory
 
-    - name: Generate default config
+    - name: Generate containerd config
       shell: containerd config default > /etc/containerd/config.toml
-      args:
-        creates: /etc/containerd/config.toml
 
-    - name: Enable systemd cgroup
+    - name: Enable SystemdCgroup
       replace:
         path: /etc/containerd/config.toml
         regexp: 'SystemdCgroup = false'
@@ -80,33 +58,47 @@
         state: restarted
         enabled: yes
 
+############################################
+# KERNEL + NETWORK
+############################################
+
+    - name: Load br_netfilter
+      modprobe:
+        name: br_netfilter
+        state: present
+
+    - name: Enable bridge iptables
+      sysctl:
+        name: net.bridge.bridge-nf-call-iptables
+        value: "1"
+        state: present
+
+    - name: Enable IP forward
+      sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        state: present
+        reload: yes
 
 ############################################
-# 3. KUBERNETES INSTALL
+# INSTALL KUBERNETES
 ############################################
-- name: Install Kubernetes packages
-  hosts: all
-  vars:
-    ansible_python_interpreter: /opt/ansible-venv/bin/python
-  become: yes
 
+    - name: Create keyring
+      file:
+        path: /etc/apt/keyrings
+        state: directory
 
-  tasks:
-
-    - name: Add Kubernetes repo key
+    - name: Add Kubernetes key
       shell: |
         curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key \
-        | gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
-      args:
-        creates: /etc/apt/keyrings/kubernetes.gpg
+        | gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 
     - name: Add Kubernetes repo
-      copy:
-        dest: /etc/apt/sources.list.d/kubernetes.list
-        content: |
-          deb [signed-by=/etc/apt/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /
+      shell: |
+        echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /" > /etc/apt/sources.list.d/kubernetes.list
 
-    - name: Install kube packages
+    - name: Install kubelet kubeadm kubectl
       apt:
         name:
           - kubelet
@@ -115,15 +107,13 @@
         state: present
         update_cache: yes
 
-    - name: Hold kube packages
+    - name: Hold packages
       command: apt-mark hold kubelet kubeadm kubectl
-      changed_when: false
-
 
 ############################################
-# 4. MASTER INIT
+# 2. MASTER INIT
 ############################################
-- name: Init Kubernetes master
+- name: Initialize master
   hosts: master
   become: yes
 
@@ -131,48 +121,24 @@
 
     - name: Init cluster
       command: kubeadm init --pod-network-cidr=192.168.0.0/16
-      args:
-        creates: /etc/kubernetes/admin.conf
 
-    - name: Configure kubeconfig
-      file:
-        path: /root/.kube
-        state: directory
-
-    - name: Copy kubeconfig
-      copy:
-        src: /etc/kubernetes/admin.conf
-        dest: /root/.kube/config
-        remote_src: yes
+    - name: Configure kubectl
+      shell: |
+        mkdir -p /root/.kube
+        cp /etc/kubernetes/admin.conf /root/.kube/config
 
     - name: Generate join command
       command: kubeadm token create --print-join-command
       register: join_cmd
 
-    - name: Save join command
+    - name: Set join command
       set_fact:
         join_command: "{{ join_cmd.stdout }}"
 
-
 ############################################
-# 5. WORKER JOIN
+# 3. CALICO
 ############################################
-- name: Join workers
-  hosts: workers
-  become: yes
-
-  tasks:
-
-    - name: Join cluster
-      command: "{{ hostvars[groups['master'][0]].join_command }}"
-      args:
-        creates: /etc/kubernetes/kubelet.conf
-
-
-############################################
-# 6. CALICO NETWORK
-############################################
-- name: Install Calico
+- name: Install network
   hosts: master
   become: yes
 
@@ -183,9 +149,20 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
+############################################
+# 4. JOIN WORKERS
+############################################
+- name: Join workers
+  hosts: workers
+  become: yes
+
+  tasks:
+
+    - name: Join cluster
+      command: "{{ hostvars[groups['master'][0]].join_command }}"
 
 ############################################
-# 7. HELM INSTALL
+# 5. INSTALL HELM
 ############################################
 - name: Install Helm
   hosts: master
@@ -204,16 +181,16 @@
         dest: /tmp/
         remote_src: yes
 
-    - name: Install Helm binary
-      copy:
-        src: /tmp/linux-amd64/helm
-        dest: /usr/local/bin/helm
-        mode: '0755'
-        remote_src: yes
+    - name: Move Helm
+      command: mv /tmp/linux-amd64/helm /usr/local/bin/helm
 
+    - name: Set permission
+      file:
+        path: /usr/local/bin/helm
+        mode: '0755'
 
 ############################################
-# 8. ARGOCD INSTALL
+# 6. INSTALL ARGOCD (FIXED)
 ############################################
 - name: Install ArgoCD
   hosts: master
@@ -222,40 +199,24 @@
   tasks:
 
     - name: Create namespace
-      kubernetes.core.k8s:
-        name: argocd
-        api_version: v1
-        kind: Namespace
-        state: present
-        kubeconfig: /etc/kubernetes/admin.conf
+      command: kubectl create namespace argocd
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      ignore_errors: yes
 
-    - name: Install ArgoCD
-      command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+    - name: Install ArgoCD (server-side)
+      command: >
+        kubectl apply --server-side -n argocd
+        -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
+    - name: Wait for ArgoCD
+      pause:
+        seconds: 40
 
 ############################################
-# 9. WAIT ARGOCD READY
-############################################
-- name: Wait ArgoCD ready
-  hosts: master
-  become: yes
-
-  tasks:
-
-    - name: Wait pods ready
-      shell: kubectl get pods -n argocd | grep argocd
-      register: argo_status
-      retries: 30
-      delay: 10
-      until: argo_status.rc == 0
-      environment:
-        KUBECONFIG: /etc/kubernetes/admin.conf
-
-
-############################################
-# 10. EXPOSE ARGOCD + PASSWORD
+# 7. EXPOSE ARGOCD
 ############################################
 - name: Expose ArgoCD
   hosts: master
@@ -263,37 +224,30 @@
 
   tasks:
 
-    - name: Set NodePort
-      kubernetes.core.k8s:
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: argocd-server
-            namespace: argocd
-          spec:
-            type: NodePort
+    - name: Patch service NodePort
+      command: >
+        kubectl patch svc argocd-server -n argocd
+        -p '{"spec": {"type": "NodePort"}}'
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - name: Wait admin secret
-      shell: kubectl get secret argocd-initial-admin-secret -n argocd
+    - name: Wait for ArgoCD secret
+      command: kubectl get secret argocd-initial-admin-secret -n argocd
       register: secret_check
-      retries: 20
+      retries: 10
       delay: 10
       until: secret_check.rc == 0
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - name: Get ArgoCD password
+    - name: Get ArgoCD admin password
       shell: |
-        kubectl get secret argocd-initial-admin-secret -n argocd \
+        kubectl -n argocd get secret argocd-initial-admin-secret \
         -o jsonpath="{.data.password}" | base64 -d
       register: argocd_password
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - name: Save password
-      copy:
-        content: "ArgoCD admin password: {{ argocd_password.stdout }}"
-        dest: /root/argocd-password.txt
-        mode: '0600'
+    - name: Show ArgoCD password
+      debug:
+        msg: "ArgoCD admin password: {{ argocd_password.stdout }}"
