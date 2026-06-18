@@ -25,9 +25,12 @@
           - ca-certificates
           - curl
           - gnupg
+          - python3-venv
         state: present
         update_cache: yes
-
+    - name: création environnement virtuel
+      command: python3 -m venv /opt/ansible-venv
+    
     - name: Load kernel module br_netfilter
       modprobe:
         name: br_netfilter
