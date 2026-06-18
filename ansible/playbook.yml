@@ -90,8 +90,6 @@
 ############################################
 - name: Install Kubernetes packages
   hosts: all
-  vars:
-    ansible_python_interpreter: /opt/ansible-venv/bin/python
   become: yes
 
 
