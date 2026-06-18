@@ -20,7 +20,7 @@ terraform_apply:
     - terraform init
     - terraform apply -auto-approve
     - terraform output -json > ../ansible/tf_output.json
-    - cd ansible
+    - cd ../ansible
     - cat tf_output.json
 
   artifacts:
