@@ -21,6 +21,7 @@
     - name: Install base packages
       apt:
         name:
+          - apt update -y
           - apt-transport-https
           - ca-certificates
           - curl
