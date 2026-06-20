@@ -1,19 +1,9 @@
+# ✅ VM MASTER (AUCUNE dépendance ici)
 resource "openstack_compute_instance_v2" "master" {
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
   key_pair    = "ssh-runner"
-
-
-# ✅ dépendance réelle
-  scheduler_hints {
-    group = openstack_compute_instance_v2.master.id
-  }
-
-  depends_on = [
-    time_sleep.wait_1_minute
-  ]
-
 
   network {
     name = "Public"
@@ -29,14 +19,17 @@ resource "openstack_compute_instance_v2" "master" {
   }
 }
 
+# ✅ ⏱ Pause 1 minute (après master)
 resource "time_sleep" "wait_1_minute" {
   depends_on = [openstack_compute_instance_v2.master]
 
   create_duration = "60s"
 }
 
-
+# ✅ VM WORKER (après la pause)
 resource "openstack_compute_instance_v2" "worker" {
+  depends_on = [time_sleep.wait_1_minute]
+
   name        = "vm-worker-1"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
