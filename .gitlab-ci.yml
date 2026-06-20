@@ -30,11 +30,16 @@ terraform:
 ansible:
   stage: ansible
   image: python:3.11
+
   before_script:
     - apt update && apt install -y ansible openssh-client
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
+
+    # ✅ FIX host key changed
+    - rm -f ~/.ssh/known_hosts
+
     - |
       cat > ~/.ssh/config <<EOF
       Host *
@@ -45,13 +50,13 @@ ansible:
     - cd ansible
     - chmod +x inventory.py
 
-    # ✅ attendre que les VM soient UP
-    - sleep 40
+    # ✅ attendre VM
+    - sleep 60
 
     # ✅ debug inventory
     - python3 inventory.py
 
-    # ✅ test SSH (très important)
+    # ✅ test SSH
     - ansible all -i inventory.py -m ping
 
     # ✅ playbook
