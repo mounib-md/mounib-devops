@@ -9,6 +9,9 @@ variables:
   TF_INPUT: "false"
   ANSIBLE_HOST_KEY_CHECKING: "False"
 
+############################################
+# TERRAFORM
+############################################
 terraform:
   stage: terraform
   image: hashicorp/terraform:latest
@@ -21,6 +24,9 @@ terraform:
     paths:
       - ansible/tf_output.json
 
+############################################
+# ANSIBLE
+############################################
 ansible:
   stage: ansible
   image: python:3.11
@@ -34,11 +40,26 @@ ansible:
       Host *
         StrictHostKeyChecking no
       EOF
+
   script:
     - cd ansible
     - chmod +x inventory.py
+
+    # ✅ attendre que les VM soient UP
+    - sleep 40
+
+    # ✅ debug inventory
+    - python3 inventory.py
+
+    # ✅ test SSH (très important)
+    - ansible all -i inventory.py -m ping
+
+    # ✅ playbook
     - ansible-playbook -i inventory.py playbook.yml
 
+############################################
+# BUILD DOCKER
+############################################
 build:
   stage: build
   image: docker:latest
@@ -58,6 +79,9 @@ build:
     - docker push \
       $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
 
+############################################
+# DEPLOY (GITOPS UPDATE)
+############################################
 deploy:
   stage: deploy
   image: alpine:latest
@@ -67,13 +91,23 @@ deploy:
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
     - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
+
   script:
     - git config --global user.email "milibilel@gmail.com"
     - git config --global user.name "Bilel Mili"
+
     - git clone git@devops-gitlab.topnet.tn:root/milibilel.git
     - cd milibilel
+
+    # ✅ sync avant push
     - git pull --rebase origin main
+
+    # ✅ update image tag
     - 'sed -i "s/tag:.*/tag: ${CI_COMMIT_SHA}/" values.yaml'
+
     - git add values.yaml
     - git commit -m "update image ${CI_COMMIT_SHA}" || true
     - git push origin main
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
