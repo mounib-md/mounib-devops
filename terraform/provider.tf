@@ -1,13 +1,18 @@
- required_providers {
+
+terraform {
+  required_providers {
     openstack = {
       source = "terraform-provider-openstack/openstack"
     }
+
     time = {
       source  = "hashicorp/time"
       version = "~> 0.9"
     }
   }
 }
+
+
 
 
 provider "openstack" {
