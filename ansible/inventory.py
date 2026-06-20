@@ -8,9 +8,20 @@ master = tf["master_ip"]["value"]
 worker = tf["worker_ip"]["value"]
 
 inventory = {
-    "master": {"hosts": [master]},
-    "workers": {"hosts": [worker]},
-    "all": {"children": ["master", "workers"]}
+    "all": {
+        "children": ["master", "workers"],
+        "vars": {
+            "ansible_user": "root",
+            "ansible_ssh_private_key_file": "~/.ssh/id_rsa",
+            "ansible_ssh_common_args": "-o StrictHostKeyChecking=no"
+        }
+    },
+    "master": {
+        "hosts": [master]
+    },
+    "workers": {
+        "hosts": [worker]
+    }
 }
 
 print(json.dumps(inventory))
