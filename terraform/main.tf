@@ -4,6 +4,17 @@ resource "openstack_compute_instance_v2" "master" {
   flavor_name = "medium"
   key_pair    = "ssh-runner"
 
+
+# ✅ dépendance réelle
+  scheduler_hints {
+    group = openstack_compute_instance_v2.master.id
+  }
+
+  depends_on = [
+    time_sleep.wait_1_minute
+  ]
+
+
   network {
     name = "Public"
   }
