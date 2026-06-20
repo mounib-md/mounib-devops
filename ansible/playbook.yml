@@ -1,14 +1,48 @@
 ############################################
-# 1. PREPARATION ALL NODES
+# 1. PREPARATION ALL NODES (ROBUST SSH)
 ############################################
 - name: Prepare all nodes
   hosts: all
   become: yes
+  gather_facts: no
+  serial: 1
+  any_errors_fatal: false
 
   tasks:
-    - name: Wait for SSH
+    - name: Wait for SSH (retry)
       wait_for_connection:
-        timeout: 300
+        timeout: 60
+      register: ssh_result
+      retries: 5
+      delay: 15
+      until: ssh_result is succeeded
+      ignore_errors: yes
+
+    - name: Reboot if SSH failed
+      reboot:
+        reboot_timeout: 300
+      when: ssh_result is failed
+      ignore_errors: yes
+
+    - name: Wait after reboot
+      wait_for_connection:
+        timeout: 120
+      when: ssh_result is failed
+      register: ssh_after
+      retries: 3
+      delay: 15
+      until: ssh_after is succeeded
+      ignore_errors: yes
+
+    - name: Fail if still unreachable
+      fail:
+        msg: "VM inaccessible: {{ inventory_hostname }}"
+      when:
+        - ssh_result is failed
+        - ssh_after is failed
+
+    - name: Gather facts safely
+      setup:
 
     - name: Disable swap
       command: swapoff -a
@@ -30,7 +64,7 @@
         state: present
         update_cache: yes
 
-    - name: Load kernel module br_netfilter
+    - name: Load kernel module
       modprobe:
         name: br_netfilter
         state: present
@@ -49,6 +83,7 @@
 - name: Install containerd
   hosts: all
   become: yes
+  serial: 1
 
   tasks:
     - name: Install containerd
@@ -56,15 +91,21 @@
         name: containerd
         state: present
 
-    - name: Create config directory
+    - name: Create config dir
       file:
         path: /etc/containerd
         state: directory
 
-    - name: Generate default config
-      shell: containerd config default > /etc/containerd/config.toml
-      args:
-        creates: /etc/containerd/config.toml
+    - name: Generate config
+      command: containerd config default
+      register: containerd_config
+      changed_when: false
+
+    - name: Write config
+      copy:
+        content: "{{ containerd_config.stdout }}"
+        dest: /etc/containerd/config.toml
+        force: no
 
     - name: Enable systemd cgroup
       replace:
@@ -82,26 +123,27 @@
 ############################################
 # 3. KUBERNETES INSTALL
 ############################################
-- name: Install Kubernetes packages
+- name: Install Kubernetes
   hosts: all
   become: yes
+  serial: 1
 
   tasks:
-    - name: Add Kubernetes repo key
+    - name: Add repo key
       shell: |
         mkdir -p /etc/apt/keyrings
-        curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key \
-        | gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
+        curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key |
+        gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
       args:
         creates: /etc/apt/keyrings/kubernetes.gpg
 
-    - name: Add Kubernetes repo
+    - name: Add repo
       copy:
         dest: /etc/apt/sources.list.d/kubernetes.list
         content: |
           deb [signed-by=/etc/apt/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /
 
-    - name: Install kube packages
+    - name: Install packages
       apt:
         name:
           - kubelet
@@ -110,7 +152,7 @@
         state: present
         update_cache: yes
 
-    - name: Hold kube packages
+    - name: Hold packages
       command: apt-mark hold kubelet kubeadm kubectl
       changed_when: false
 
@@ -118,7 +160,7 @@
 ############################################
 # 4. MASTER INIT
 ############################################
-- name: Init Kubernetes master
+- name: Init master
   hosts: master
   become: yes
 
@@ -128,23 +170,21 @@
       args:
         creates: /etc/kubernetes/admin.conf
 
-    - name: Configure kubeconfig
+    - name: Setup kubeconfig
       file:
         path: /root/.kube
         state: directory
 
-    - name: Copy kubeconfig
-      copy:
+    - copy:
         src: /etc/kubernetes/admin.conf
         dest: /root/.kube/config
         remote_src: yes
 
-    - name: Generate join command
+    - name: Get join command
       command: kubeadm token create --print-join-command
       register: join_cmd
 
-    - name: Save join command
-      set_fact:
+    - set_fact:
         join_command: "{{ join_cmd.stdout }}"
 
 
@@ -163,40 +203,37 @@
 
 
 ############################################
-# 6. CALICO NETWORK
+# 6. CALICO
 ############################################
 - name: Install Calico
   hosts: master
   become: yes
 
   tasks:
-    - name: Apply Calico
+    - name: Apply network
       command: kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
 
 ############################################
-# 7. HELM INSTALL
+# 7. HELM
 ############################################
 - name: Install Helm
   hosts: master
   become: yes
 
   tasks:
-    - name: Download Helm
-      get_url:
+    - get_url:
         url: https://get.helm.sh/helm-v3.14.0-linux-amd64.tar.gz
         dest: /tmp/helm.tar.gz
 
-    - name: Extract Helm
-      unarchive:
+    - unarchive:
         src: /tmp/helm.tar.gz
         dest: /tmp/
         remote_src: yes
 
-    - name: Install Helm binary
-      copy:
+    - copy:
         src: /tmp/linux-amd64/helm
         dest: /usr/local/bin/helm
         mode: '0755'
@@ -204,30 +241,27 @@
 
 
 ############################################
-# 7.5 PYTHON K8S ENV (IMPORTANT)
+# 8. PYTHON ENV
 ############################################
-- name: Prepare Kubernetes Python environment
+- name: Python K8S env
   hosts: master
   become: yes
 
   tasks:
-    - name: Install python venv
-      apt:
+    - apt:
         name:
           - python3-venv
           - python3-pip
         state: present
         update_cache: yes
 
-    - name: Create virtualenv
-      command: python3 -m venv /opt/ansible-venv
+    - command: python3 -m venv /opt/ansible-venv
 
-    - name: Install kubernetes libs
-      command: /opt/ansible-venv/bin/pip install kubernetes openshift
+    - command: /opt/ansible-venv/bin/pip install kubernetes openshift
 
 
 ############################################
-# 8. ARGOCD INSTALL
+# 9. ARGOCD
 ############################################
 - name: Install ArgoCD
   hosts: master
@@ -236,40 +270,37 @@
     ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
-    - name: Create namespace
-      kubernetes.core.k8s:
+    - kubernetes.core.k8s:
         name: argocd
         api_version: v1
         kind: Namespace
         state: present
         kubeconfig: /etc/kubernetes/admin.conf
 
-    - name: Install ArgoCD
-      command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+    - command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
 
 ############################################
-# 9. WAIT ARGOCD READY
+# 10. WAIT ARGOCD
 ############################################
-- name: Wait ArgoCD ready
+- name: Wait ArgoCD
   hosts: master
   become: yes
 
   tasks:
-    - name: Wait pods ready
-      shell: kubectl get pods -n argocd | grep argocd
-      register: argo_status
+    - shell: kubectl get pods -n argocd | grep argocd
+      register: argo
       retries: 30
       delay: 10
-      until: argo_status.rc == 0
+      until: argo.rc == 0
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
 
 ############################################
-# 10. EXPOSE + PASSWORD
+# 11. EXPOSE
 ############################################
 - name: Expose ArgoCD
   hosts: master
@@ -278,9 +309,7 @@
     ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
-
-    - name: Set NodePort
-      kubernetes.core.k8s:
+    - kubernetes.core.k8s:
         state: present
         definition:
           apiVersion: v1
@@ -291,16 +320,13 @@
           spec:
             type: NodePort
 
-    - name: Get password
-      shell: |
+    - shell: |
         kubectl get secret argocd-initial-admin-secret -n argocd \
         -o jsonpath="{.data.password}" | base64 -d
-      register: argocd_password
+      register: pwd
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - name: Save password
-      copy:
-        content: "ArgoCD admin password: {{ argocd_password.stdout }}"
+    - copy:
+        content: "ArgoCD password: {{ pwd.stdout }}"
         dest: /root/argocd-password.txt
-        mode: '0600'
