@@ -277,7 +277,9 @@
         state: present
         kubeconfig: /etc/kubernetes/admin.conf
 
-    - command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+    - command: 
+             kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f - |
+            kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
