@@ -1,11 +1,14 @@
-terraform {
-  required_providers {
+ required_providers {
     openstack = {
-      source  = "terraform-provider-openstack/openstack"
-      version = "~> 1.54"
+      source = "terraform-provider-openstack/openstack"
+    }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.9"
     }
   }
 }
+
 
 provider "openstack" {
   auth_url    = "https://vhi-secure.topnet.tn:5000/v3"
