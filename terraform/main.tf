@@ -25,8 +25,7 @@ resource "openstack_compute_instance_v2" "vm" {
 
               disable_root: false
 
-              ssh_authorized_keys:
-                - ${file("/home/gitlab-runner/.ssh/id_rsa.pub")}
+              
 
               runcmd:
                 - apt-get update
