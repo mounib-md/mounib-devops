@@ -56,6 +56,13 @@
         name: containerd
         state: present
 
+    # ✅ IMPORTANT : créer le dossier
+    - name: Create containerd directory
+      file:
+        path: /etc/containerd
+        state: directory
+        mode: '0755'
+
     - name: Generate default config
       command: containerd config default
       register: containerd_cfg
