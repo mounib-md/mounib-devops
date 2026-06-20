@@ -32,7 +32,7 @@ resource "openstack_compute_instance_v2" "master" {
   }
 
   ##########################################
-  # ✅ FIX SSH (CRITIQUE)
+  # ✅ FIX SSH
   ##########################################
   user_data = <<-EOF
               #cloud-config
@@ -45,13 +45,11 @@ resource "openstack_compute_instance_v2" "master" {
               runcmd:
                 - echo "Fix SSH start"
 
-                # ✅ générer host keys (BUG FIX PRINCIPAL)
+                # ✅ Fix principal: host keys
                 - ssh-keygen -A
-
-                # ✅ permissions
                 - chmod 600 /etc/ssh/ssh_host_*
 
-                # ✅ activer root login
+                # ✅ root login
                 - sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config || true
                 - sed -i 's/^PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
 
@@ -60,12 +58,11 @@ resource "openstack_compute_instance_v2" "master" {
                 - systemctl enable ssh
                 - systemctl restart ssh
 
-                # ✅ debug
                 - systemctl status ssh || true
               EOF
 
   ##########################################
-  # ✅ ATTENTE SSH
+  # ✅ TEST SSH
   ##########################################
   provisioner "remote-exec" {
     inline = [
@@ -79,6 +76,9 @@ resource "openstack_compute_instance_v2" "master" {
       private_key = file(var.private_key_path)
       host        = self.access_ip_v4
       timeout     = "10m"
+
+      # ✅ IMPORTANT (fix known_hosts)
+      insecure    = true
     }
   }
 }
@@ -148,6 +148,20 @@ resource "openstack_compute_instance_v2" "worker" {
       private_key = file(var.private_key_path)
       host        = self.access_ip_v4
       timeout     = "10m"
+
+      # ✅ IMPORTANT
+      insecure    = true
     }
   }
+}
+
+############################################
+# OUTPUTS
+############################################
+output "master_ip" {
+  value = openstack_compute_instance_v2.master.access_ip_v4
+}
+
+output "worker_ips" {
+  value = openstack_compute_instance_v2.worker[*].access_ip_v4
 }
