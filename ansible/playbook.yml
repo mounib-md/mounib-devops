@@ -224,8 +224,10 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - name: Deploy ArgoCD
-      command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+
+
+    - name: Deploy ArgoCD (fixed version)
+      command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v2.10.7/manifests/install.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
