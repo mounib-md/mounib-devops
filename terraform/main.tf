@@ -2,11 +2,11 @@
 # VARIABLES
 ############################################
 variable "public_key_path" {
-  default = "/home/gitlab-runner/.ssh/id_rsa.pub"
+  default = "/home/gitlab-runner/.ssh/id_ed25519.pub"
 }
 
 variable "private_key_path" {
-  default = "/home/gitlab-runner/.ssh/id_rsa"
+  default = "/home/gitlab-runner/.ssh/id_ed25519"
 }
 
 ############################################
