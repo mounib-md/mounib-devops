@@ -36,7 +36,13 @@ ansible:
   before_script:
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa  
+    - |
+      cat > ~/.ssh/config << EOF
+      Host *
+      StrictHostKeyChecking no
+      UserKnownHostsFile=/dev/null
+      EOF
 
   script:
     - cd ansible
