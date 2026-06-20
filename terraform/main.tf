@@ -1,3 +1,6 @@
+resource "openstack_compute_instance_v2" "worker" {
+  count = 2
+}
 resource "openstack_compute_instance_v2" "master" {
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
