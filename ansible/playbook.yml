@@ -1,11 +1,26 @@
 ---
 ############################################
+# 0. WAIT FOR SSH (OBLIGATOIRE ✅)
+############################################
+- name: Wait for servers to be ready
+  hosts: all
+  gather_facts: no
+
+  tasks:
+    - name: Wait for SSH
+      wait_for:
+        port: 22
+        host: "{{ inventory_hostname }}"
+        timeout: 180
+        delay: 10
+
+
+############################################
 # 1. BASE CONFIG ALL NODES
 ############################################
 - name: Base setup
   hosts: all
   become: yes
-  gather_facts: yes
 
   tasks:
     - name: Disable swap
@@ -103,7 +118,7 @@
   become: yes
 
   tasks:
-    - name: Check cluster already exists
+    - name: Check cluster exists
       stat:
         path: /etc/kubernetes/admin.conf
       register: kube
@@ -135,7 +150,7 @@
 ############################################
 # 5. WORKER JOIN
 ############################################
-- name: Join workers to cluster
+- name: Join workers
   hosts: workers
   become: yes
 
@@ -149,12 +164,12 @@
 ############################################
 # 6. CALICO NETWORK
 ############################################
-- name: Install Calico CNI
+- name: Install Calico
   hosts: master
   become: yes
 
   tasks:
-    - name: Apply Calico network
+    - name: Apply Calico
       command: kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.27.0/manifests/calico.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
@@ -168,11 +183,11 @@
   become: yes
 
   tasks:
-    - name: Create namespace argocd
+    - name: Create namespace
       command: kubectl create namespace argocd
+      ignore_errors: yes
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
-      ignore_errors: yes
 
     - name: Deploy ArgoCD
       command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
@@ -185,14 +200,14 @@
 
 
 ############################################
-# 8. EXPOSE ARGOCD SERVICE
+# 8. EXPOSE ARGOCD
 ############################################
 - name: Expose ArgoCD
   hosts: master
   become: yes
 
   tasks:
-    - name: Create NodePort service
+    - name: Create NodePort
       kubernetes.core.k8s:
         state: present
         definition:
@@ -208,9 +223,10 @@
                 targetPort: 8080
                 nodePort: 30080
 
-    - name: Get ArgoCD admin password
+    - name: Get ArgoCD password
       shell: |
-        kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath="{.data.password}" | base64 -d
+        kubectl get secret argocd-initial-admin-secret \
+        -n argocd -o jsonpath="{.data.password}" | base64 -d
       register: argopass
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
