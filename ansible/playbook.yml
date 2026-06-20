@@ -270,16 +270,19 @@
     ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
-    - kubernetes.core.k8s:
+    - name: Create namespace
+      kubernetes.core.k8s:
         name: argocd
         api_version: v1
         kind: Namespace
         state: present
         kubeconfig: /etc/kubernetes/admin.conf
 
-    - command: 
-             kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
-             kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+    - name: Install ArgoCD
+      command: >
+        kubectl apply --server-side --force-conflicts
+        -n argocd
+        -f https://raw.githubusercontent.com/argoproj/argo-cd/v2.11.3/manifests/install.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
