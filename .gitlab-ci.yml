@@ -1,3 +1,4 @@
+---
 stages:
   - terraform
   - ansible
@@ -37,8 +38,6 @@ EOF
     - cd ansible
     - chmod +x inventory.py
     - ansible-playbook -i inventory.py playbook.yml
-  dependencies:
-    - terraform
 
 build:
   stage: build
