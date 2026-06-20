@@ -236,23 +236,6 @@
         seconds: 40
 
 ############################################
-# Install dependence python k8s
-############################################
-- name: Install Kubernetes Python client
-  hosts: master
-  become: yes
-
-  tasks:
-    - name: Install pip
-      apt:
-        name: python3-pip
-        state: present
-        update_cache: yes
-
-    - name: Install kubernetes python package
-      pip:
-        name: kubernetes
-############################################
 # 8. EXPOSE ARGOCD
 ############################################
 - name: Expose ArgoCD
@@ -271,8 +254,10 @@
             namespace: argocd
           spec:
             type: NodePort
+            selector:
+              app.kubernetes.io/name: argocd-server
             ports:
-              - port: 80
+              - port: 443
                 targetPort: 8080
                 nodePort: 30080
 
