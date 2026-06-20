@@ -18,59 +18,38 @@ resource "openstack_compute_instance_v2" "vm" {
   }
 
   ##########################################
-  # ✅ CLOUD-INIT (CRITIQUE)
+  # ✅ CLOUD-INIT FIX SSH
   ##########################################
   user_data = <<-EOF
               #cloud-config
 
-              users:
-                - name: root
-                  ssh-authorized-keys:
-                    - ${file("~/.ssh/id_rsa.pub")}
-
               disable_root: false
-              ssh_pwauth: false
 
-              bootcmd:
-                - systemctl daemon-reexec
+              ssh_authorized_keys:
+                - ${file("/home/gitlab-runner/.ssh/id_rsa.pub")}
 
               runcmd:
-                # ✅ installer SSH si absent
                 - apt-get update
                 - apt-get install -y openssh-server
-
-                # ✅ corriger config SSH
                 - sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config || true
                 - sed -i 's/^PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
-                - sed -i 's/^PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-
-                # ✅ relancer SSH
                 - systemctl enable ssh
                 - systemctl restart ssh
-
-                # ✅ boucle jusqu'à SSH OK
-                - |
-                  for i in $(seq 1 30); do
-                    nc -z localhost 22 && exit 0
-                    echo "waiting ssh..."
-                    sleep 5
-                  done
-
               EOF
 
   ##########################################
-  # ✅ TEST SSH (ATTENTE)
+  # ✅ TEST SSH
   ##########################################
   provisioner "remote-exec" {
     inline = [
-      "echo '✅ SSH READY'",
+      "echo 'SSH OK'",
       "hostname"
     ]
 
     connection {
       type        = "ssh"
       user        = "root"
-      private_key = file("~/.ssh/id_rsa")
+      private_key = file("/home/gitlab-runner/.ssh/id_rsa")
       host        = self.access_ip_v4
       timeout     = "10m"
     }
