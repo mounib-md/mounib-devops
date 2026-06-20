@@ -238,6 +238,23 @@
 ############################################
 # 8. EXPOSE ARGOCD
 ############################################
+- name: Install Kubernetes Python client
+  hosts: master
+  become: yes
+
+  tasks:
+    - name: Install pip
+      apt:
+        name: python3-pip
+        state: present
+        update_cache: yes
+
+    - name: Install kubernetes library
+      pip:
+        name: kubernetes
+        executable: pip3
+
+
 - name: Expose ArgoCD
   hosts: master
   become: yes
@@ -256,9 +273,10 @@
             type: NodePort
             selector:
               app.kubernetes.io/name: argocd-server
+              app.kubernetes.io/component: server
             ports:
               - port: 443
-                targetPort: 8080
+                targetPort: 443
                 nodePort: 30080
 
     - name: Get ArgoCD password
