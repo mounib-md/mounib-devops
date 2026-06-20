@@ -18,6 +18,13 @@ resource "openstack_compute_instance_v2" "master" {
   }
 }
 
+resource "time_sleep" "wait_1_minute" {
+  depends_on = [openstack_compute_instance_v2.master]
+
+  create_duration = "60s"
+}
+
+
 resource "openstack_compute_instance_v2" "worker" {
   name        = "vm-worker-1"
   image_name  = "Ubuntu-server24"
