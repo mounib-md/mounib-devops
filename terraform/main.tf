@@ -1,16 +1,3 @@
-terraform {
-  required_providers {
-    openstack = {
-      source  = "terraform-provider-openstack/openstack"
-      version = "~> 1.54"
-    }
-  }
-}
-
-variable "worker_count" {
-  default = 2
-}
-
 resource "openstack_compute_instance_v2" "master" {
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
