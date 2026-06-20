@@ -8,10 +8,10 @@ variables:
   TF_INPUT: "false"
   ANSIBLE_HOST_KEY_CHECKING: "False"
 
-############################################
+# -------------------
 # TERRAFORM
-############################################
-terraform_apply:
+# -------------------
+terraform:
   stage: terraform
   image: hashicorp/terraform:latest
 
@@ -20,46 +20,42 @@ terraform_apply:
     - terraform init
     - terraform apply -auto-approve
     - terraform output -json > ../ansible/tf_output.json
-    - cd ../ansible
-    - cat tf_output.json
 
   artifacts:
     paths:
       - ansible/tf_output.json
-    expire_in: 1 hour
 
-############################################
+# -------------------
 # ANSIBLE
-############################################
+# -------------------
 ansible:
   stage: ansible
+  image: python:3.11
+
   before_script:
+    - apt update && apt install -y ansible openssh-client
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa  
-    - |
-      cat > ~/.ssh/config << EOF
-      Host *
-      StrictHostKeyChecking no
-      UserKnownHostsFile=/dev/null
-      EOF
+    - chmod 600 ~/.ssh/id_rsa
+    - cat > ~/.ssh/config <<EOF
+Host *
+  StrictHostKeyChecking no
+EOF
 
   script:
     - cd ansible
     - chmod +x inventory.py
-    - sleep 60
     - ansible-playbook -i inventory.py playbook.yml
 
   dependencies:
-    - terraform_apply
+    - terraform
 
-############################################
-# BUILD DOCKER IMAGE
-############################################
+# -------------------
+# BUILD
+# -------------------
 build:
   stage: build
   image: docker:latest
-
   services:
     - docker:dind
 
@@ -73,9 +69,9 @@ build:
     - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
 
-############################################
-# DEPLOY (FIX FINAL)
-############################################
+# -------------------
+# DEPLOY
+# -------------------
 deploy:
   stage: deploy
   image: alpine:latest
@@ -88,17 +84,14 @@ deploy:
     - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
 
   script:
-    - |
-      set -e
+    - git config --global user.email "milibilel@gmail.com"
+    - git config --global user.name "Bilel Mili"
 
-      git config --global user.email "milibilel@gmail.com"
-      git config --global user.name "Bilel Mili"
+    - git clone git@devops-gitlab.topnet.tn:root/milibilel.git
+    - cd milibilel
 
-      git clone git@devops-gitlab.topnet.tn:root/milibilel.git
-      cd milibilel
+    - sed -i "s/tag:.*/tag: ${CI_COMMIT_SHA}/" values.yaml
 
-      sed -i "s/tag:.*/tag: ${CI_COMMIT_SHA}/" values.yaml
-
-      git add values.yaml
-      git commit -m "update image ${CI_COMMIT_SHA}" || echo "no changes"
-      git push
+    - git add values.yaml
+    - git commit -m "update image ${CI_COMMIT_SHA}" || true
+    - git push

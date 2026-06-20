@@ -1,49 +1,13 @@
+---
 ############################################
-# 1. PREPARATION ALL NODES (ROBUST SSH)
+# 1. BASE CONFIG ALL NODES
 ############################################
-- name: Prepare all nodes
+- name: Base setup
   hosts: all
   become: yes
-  gather_facts: no
-  serial: 1
-  any_errors_fatal: false
+  gather_facts: yes
 
   tasks:
-    - name: Wait for SSH (retry)
-      wait_for_connection:
-        timeout: 60
-      register: ssh_result
-      retries: 5
-      delay: 15
-      until: ssh_result is succeeded
-      ignore_errors: yes
-
-    - name: Reboot if SSH failed
-      reboot:
-        reboot_timeout: 300
-      when: ssh_result is failed
-      ignore_errors: yes
-
-    - name: Wait after reboot
-      wait_for_connection:
-        timeout: 120
-      when: ssh_result is failed
-      register: ssh_after
-      retries: 3
-      delay: 15
-      until: ssh_after is succeeded
-      ignore_errors: yes
-
-    - name: Fail if still unreachable
-      fail:
-        msg: "VM inaccessible: {{ inventory_hostname }}"
-      when:
-        - ssh_result is failed
-        - ssh_after is failed
-
-    - name: Gather facts safely
-      setup:
-
     - name: Disable swap
       command: swapoff -a
       changed_when: false
@@ -54,27 +18,14 @@
         regexp: '.*swap.*'
         replace: ''
 
-    - name: Install base packages
+    - name: Install base tools
       apt:
         name:
-          - apt-transport-https
-          - ca-certificates
           - curl
+          - ca-certificates
+          - apt-transport-https
           - gnupg
-        state: present
         update_cache: yes
-
-    - name: Load kernel module
-      modprobe:
-        name: br_netfilter
-        state: present
-
-    - name: Enable IP forwarding
-      sysctl:
-        name: net.ipv4.ip_forward
-        value: "1"
-        state: present
-        reload: yes
 
 
 ############################################
@@ -83,7 +34,6 @@
 - name: Install containerd
   hosts: all
   become: yes
-  serial: 1
 
   tasks:
     - name: Install containerd
@@ -91,21 +41,15 @@
         name: containerd
         state: present
 
-    - name: Create config dir
-      file:
-        path: /etc/containerd
-        state: directory
-
-    - name: Generate config
+    - name: Generate default config
       command: containerd config default
-      register: containerd_config
-      changed_when: false
+      register: containerd_cfg
 
-    - name: Write config
+    - name: Write config file
       copy:
-        content: "{{ containerd_config.stdout }}"
         dest: /etc/containerd/config.toml
-        force: no
+        content: "{{ containerd_cfg.stdout }}"
+        force: yes
 
     - name: Enable systemd cgroup
       replace:
@@ -123,75 +67,75 @@
 ############################################
 # 3. KUBERNETES INSTALL
 ############################################
-- name: Install Kubernetes
+- name: Install Kubernetes packages
   hosts: all
   become: yes
-  serial: 1
 
   tasks:
-    - name: Add repo key
+    - name: Add Kubernetes key
       shell: |
         mkdir -p /etc/apt/keyrings
-        curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key |
-        gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
-      args:
-        creates: /etc/apt/keyrings/kubernetes.gpg
+        curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
 
-    - name: Add repo
+    - name: Add Kubernetes repo
       copy:
         dest: /etc/apt/sources.list.d/kubernetes.list
         content: |
           deb [signed-by=/etc/apt/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /
 
-    - name: Install packages
+    - name: Install kube packages
       apt:
         name:
           - kubelet
           - kubeadm
           - kubectl
-        state: present
         update_cache: yes
 
-    - name: Hold packages
+    - name: Hold versions
       command: apt-mark hold kubelet kubeadm kubectl
-      changed_when: false
 
 
 ############################################
 # 4. MASTER INIT
 ############################################
-- name: Init master
+- name: Init master node
   hosts: master
   become: yes
 
   tasks:
-    - name: Init cluster
-      command: kubeadm init --pod-network-cidr=192.168.0.0/16
-      args:
-        creates: /etc/kubernetes/admin.conf
+    - name: Check cluster already exists
+      stat:
+        path: /etc/kubernetes/admin.conf
+      register: kube
 
-    - name: Setup kubeconfig
+    - name: Init Kubernetes cluster
+      command: kubeadm init --pod-network-cidr=192.168.0.0/16
+      when: not kube.stat.exists
+
+    - name: Create kube config dir
       file:
         path: /root/.kube
         state: directory
 
-    - copy:
+    - name: Copy kube config
+      copy:
         src: /etc/kubernetes/admin.conf
         dest: /root/.kube/config
         remote_src: yes
 
-    - name: Get join command
+    - name: Generate join command
       command: kubeadm token create --print-join-command
       register: join_cmd
 
-    - set_fact:
+    - name: Save join command
+      set_fact:
         join_command: "{{ join_cmd.stdout }}"
 
 
 ############################################
 # 5. WORKER JOIN
 ############################################
-- name: Join workers
+- name: Join workers to cluster
   hosts: workers
   become: yes
 
@@ -203,102 +147,53 @@
 
 
 ############################################
-# 6. CALICO
+# 6. CALICO NETWORK
 ############################################
-- name: Install Calico
+- name: Install Calico CNI
   hosts: master
   become: yes
 
   tasks:
-    - name: Apply network
-      command: kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
+    - name: Apply Calico network
+      command: kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.27.0/manifests/calico.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
 
 ############################################
-# 7. HELM
-############################################
-- name: Install Helm
-  hosts: master
-  become: yes
-
-  tasks:
-    - get_url:
-        url: https://get.helm.sh/helm-v3.14.0-linux-amd64.tar.gz
-        dest: /tmp/helm.tar.gz
-
-    - unarchive:
-        src: /tmp/helm.tar.gz
-        dest: /tmp/
-        remote_src: yes
-
-    - copy:
-        src: /tmp/linux-amd64/helm
-        dest: /usr/local/bin/helm
-        mode: '0755'
-        remote_src: yes
-
-
-############################################
-# 8. PYTHON ENV
-############################################
-- name: Python K8S env
-  hosts: master
-  become: yes
-
-  tasks:
-    - apt:
-        name:
-          - python3-venv
-          - python3-pip
-        state: present
-        update_cache: yes
-
-    - command: python3 -m venv /opt/ansible-venv
-
-    - command: /opt/ansible-venv/bin/pip install kubernetes openshift
-
-
-############################################
-# 9. ARGOCD
+# 7. ARGOCD INSTALL
 ############################################
 - name: Install ArgoCD
   hosts: master
   become: yes
 
   tasks:
-
-    - name: Create namespace
+    - name: Create namespace argocd
       command: kubectl create namespace argocd
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       ignore_errors: yes
 
-    - name: Install ArgoCD (server-side)
-      command: >
-        kubectl apply --server-side -n argocd
-        -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+    - name: Deploy ArgoCD
+      command: kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - name: Wait for ArgoCD
+    - name: Wait ArgoCD
       pause:
         seconds: 40
 
 
-
 ############################################
-# 11. EXPOSE
+# 8. EXPOSE ARGOCD SERVICE
 ############################################
 - name: Expose ArgoCD
   hosts: master
   become: yes
-  vars:
-    ansible_python_interpreter: /opt/ansible-venv/bin/python
 
   tasks:
-    - kubernetes.core.k8s:
+    - name: Create NodePort service
+      kubernetes.core.k8s:
         state: present
         definition:
           apiVersion: v1
@@ -308,14 +203,19 @@
             namespace: argocd
           spec:
             type: NodePort
+            ports:
+              - port: 80
+                targetPort: 8080
+                nodePort: 30080
 
-    - shell: |
-        kubectl get secret argocd-initial-admin-secret -n argocd \
-        -o jsonpath="{.data.password}" | base64 -d
-      register: pwd
+    - name: Get ArgoCD admin password
+      shell: |
+        kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath="{.data.password}" | base64 -d
+      register: argopass
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
 
-    - copy:
-        content: "ArgoCD password: {{ pwd.stdout }}"
+    - name: Save password
+      copy:
+        content: "ArgoCD password: {{ argopass.stdout }}"
         dest: /root/argocd-password.txt
