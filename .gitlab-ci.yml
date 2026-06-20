@@ -67,12 +67,14 @@ deploy:
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
     - chmod 600 ~/.ssh/id_rsa
     - ssh-keyscan -H devops-gitlab.topnet.tn >> ~/.ssh/known_hosts
-  script:
-    - git config --global user.email "milibilel@gmail.com"
-    - git config --global user.name "Bilel Mili"
-    - git clone git@devops-gitlab.topnet.tn:root/milibilel.git
-    - cd milibilel
-    - sed -i "s/tag:.*/tag: ${CI_COMMIT_SHA}/" values.yaml
-    - git add values.yaml
-    - git commit -m "update image ${CI_COMMIT_SHA}" || true
-    - git push
+  
+script:
+  - |
+    git config --global user.email "milibilel@gmail.com"
+    git config --global user.name "Bilel Mili"
+    git clone git@devops-gitlab.topnet.tn:root/milibilel.git
+    cd milibilel
+    sed -i "s/tag:.*/tag: ${CI_COMMIT_SHA}/" values.yaml
+    git add values.yaml
+    git commit -m "update image ${CI_COMMIT_SHA}" || true
+    git push
