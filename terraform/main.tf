@@ -1,13 +1,12 @@
 # ✅ VM MASTER (AUCUNE dépendance ici)
 resource "openstack_compute_instance_v2" "master" {
-  provider = openstack.wardia-dc1
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
   key_pair    = "ssh-runner"
 
   network {
-    name = "public"
+    name = "Public"
   }
 
   block_device {
@@ -30,7 +29,6 @@ resource "time_sleep" "wait_1_minute" {
 # ✅ VM WORKER (après la pause)
 resource "openstack_compute_instance_v2" "worker" {
   depends_on = [time_sleep.wait_1_minute]
-  provider = openstack.CUN-dc2
 
   name        = "vm-worker-1"
   image_name  = "Ubuntu-server24"
