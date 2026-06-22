@@ -1,5 +1,5 @@
 image:
-  repository: devops-gitlab.topnet.tn:5050/root/milibilel
+  repository: https://devops-gitlab.topnet.tn:5050/root/milibilel
   tag: latest
 
 replicaCount: 2
