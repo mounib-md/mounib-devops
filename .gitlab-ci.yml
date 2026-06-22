@@ -74,9 +74,7 @@ build:
     DOCKER_TLS_CERTDIR: ""
   script:
     - cd docker-app
-    - docker login -u "$root" \
-      -p "$OK9b1/hcpz3+f6xSHdfRINNelz/C6wypwIEty9KvRHw=" \
-      $CI_REGISTRY
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
     - docker build \
       -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA \
       .
