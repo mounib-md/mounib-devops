@@ -64,31 +64,24 @@ ansible:
 ############################################
 # BUILD DOCKER
 ############################################
-build:
-  stage: build
-  image: docker:latest
-  services:
-    - docker:dind
 
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-
+ stage: build
   script:
     - cd docker-app
 
-    # ✅ build image
+    # ✅ build local
     - docker build -t milibilel/nginx-app:$CI_COMMIT_SHA .
 
-    # ✅ login Docker Hub (IMPORTANT)
+    # ✅ login Docker Hub
     - echo "$DOCKER_PASSWORD" | docker login docker.io -u "$DOCKER_USERNAME" --password-stdin
 
-    # ✅ push version commit
+    # ✅ push
     - docker push milibilel/nginx-app:$CI_COMMIT_SHA
 
-    # ✅ tag latest
+    # ✅ latest
     - docker tag milibilel/nginx-app:$CI_COMMIT_SHA milibilel/nginx-app:latest
     - docker push milibilel/nginx-app:latest
+
 
 ############################################
 # DEPLOY (GITOPS UPDATE)
