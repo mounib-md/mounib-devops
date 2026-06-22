@@ -14,5 +14,5 @@ provider "openstack" {
   user_name   = "user-devops"
   password    = "chahvuisahtheiX6"
   tenant_name = "devops"
-  domain_name = "Default"
+  domain_name = "pfe-cloud"
 }
