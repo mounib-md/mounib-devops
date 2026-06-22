@@ -6,7 +6,7 @@ resource "openstack_compute_instance_v2" "master" {
   key_pair    = "ssh-runner"
 
   network {
-    name = "Public"
+    name = "public"
   }
 
   block_device {
