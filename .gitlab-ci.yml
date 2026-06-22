@@ -64,16 +64,28 @@ ansible:
 ############################################
 # BUILD DOCKER
 ############################################
+stages:
+  - build
 
- build:
+variables:
+  IMAGE_NAME: milibilel/nginx-app
+
+build:
   stage: build
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - docker info
   script:
     - cd docker-app
-    - docker build -t milibilel/nginx-app:$CI_COMMIT_SHA .
-    - echo "$DOCKER_PASSWORD" | docker login docker.io -u "$DOCKER_USERNAME" --password-stdin
-    - docker push milibilel/nginx-app:$CI_COMMIT_SHA
-    - docker tag milibilel/nginx-app:$CI_COMMIT_SHA milibilel/nginx-app:latest
-    - docker push milibilel/nginx-app:latest
+    - docker build -t $IMAGE_NAME:$CI_COMMIT_SHA .
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+    - docker push $IMAGE_NAME:$CI_COMMIT_SHA
+    - docker tag $IMAGE_NAME:$CI_COMMIT_SHA $IMAGE_NAME:latest
+    - docker push $IMAGE_NAME:latest
+  only:
+    - main
 
 
 ############################################
