@@ -16,7 +16,7 @@ terraform {
 
 
 provider "openstack" {
-  auth_url    = "https://vhi-secure.topnet.tn:5000/v3"
+  auth_url    = "https://vhi-site.topnet.tn:5000/v3"
 
 user_name = "admin"
 
