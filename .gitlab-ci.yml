@@ -69,17 +69,26 @@ build:
   image: docker:latest
   services:
     - docker:dind
+
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
+
   script:
     - cd docker-app
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
-    - docker build \
-      -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA \
-      .
-    - docker push \
-      $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+
+    # ✅ build image
+    - docker build -t milibilel/nginx-app:$CI_COMMIT_SHA .
+
+    # ✅ login Docker Hub (IMPORTANT)
+    - echo "$DOCKER_PASSWORD" | docker login docker.io -u "$DOCKER_USERNAME" --password-stdin
+
+    # ✅ push version commit
+    - docker push milibilel/nginx-app:$CI_COMMIT_SHA
+
+    # ✅ tag latest
+    - docker tag milibilel/nginx-app:$CI_COMMIT_SHA milibilel/nginx-app:latest
+    - docker push milibilel/nginx-app:latest
 
 ############################################
 # DEPLOY (GITOPS UPDATE)
