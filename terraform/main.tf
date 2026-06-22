@@ -36,11 +36,11 @@ resource "openstack_compute_instance_v2" "worker" {
   key_pair    = "ssh-runner"
 
   network {
-    name = "Public"
+    name = "public"
   }
 
   block_device {
-    uuid                  = "911b951f-04c3-41ba-8b7c-f49c9ad3c08e"
+    uuid                  = "4239a57d-c794-4985-95df-b1c35c2e5621"
     source_type           = "image"
     destination_type      = "volume"
     volume_size           = 20
