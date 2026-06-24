@@ -1,6 +1,6 @@
 # ✅ VM MASTER (AUCUNE dépendance ici)
 resource "openstack_compute_instance_v2" "master" {
-  name        = "vm-master"
+  name        = "master-mounib"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
   key_pair    = "ssh-devops"
@@ -30,7 +30,7 @@ resource "time_sleep" "wait_1_minute" {
 resource "openstack_compute_instance_v2" "worker" {
   depends_on = [time_sleep.wait_1_minute]
 
-  name        = "vm-worker-1"
+  name        = "worker-mounib"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
   key_pair    = "ssh-devops"
