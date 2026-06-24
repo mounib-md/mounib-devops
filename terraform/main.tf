@@ -3,7 +3,7 @@ resource "openstack_compute_instance_v2" "master" {
   name        = "vm-master"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
-  key_pair    = "ssh-bilel"
+  key_pair    = "ssh-devops"
 
   network {
     name = "public"
@@ -33,7 +33,7 @@ resource "openstack_compute_instance_v2" "worker" {
   name        = "vm-worker-1"
   image_name  = "Ubuntu-server24"
   flavor_name = "medium"
-  key_pair    = "ssh-bilel"
+  key_pair    = "ssh-devops"
 
   network {
     name = "public"
