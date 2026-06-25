@@ -1,5 +1,4 @@
 image:
-  repository: https://devops-gitlab.topnet.tn:5050/root/milibilel
+  repository: milibilel/nginx-app
   tag: latest
-
 replicaCount: 2
