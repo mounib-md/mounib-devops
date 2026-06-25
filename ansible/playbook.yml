@@ -121,18 +121,26 @@
   become: yes
 
   tasks:
+    - name: Check if kubectl exists
+      stat:
+        path: /usr/bin/kubectl
+      register: kubectl_exists
+
     - name: Add Kubernetes key
+      when: not kubectl_exists.stat.exists
       shell: |
         mkdir -p /etc/apt/keyrings
         curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | gpg --dearmor -o /etc/apt/keyrings/kubernetes.gpg
 
     - name: Add Kubernetes repo
+      when: not kubectl_exists.stat.exists
       copy:
         dest: /etc/apt/sources.list.d/kubernetes.list
         content: |
           deb [signed-by=/etc/apt/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /
 
     - name: Install kube packages
+      when: not kubectl_exists.stat.exists
       apt:
         name:
           - kubelet
@@ -141,6 +149,7 @@
         update_cache: yes
 
     - name: Hold versions
+      when: not kubectl_exists.stat.exists
       command: apt-mark hold kubelet kubeadm kubectl
 
 
