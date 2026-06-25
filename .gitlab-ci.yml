@@ -16,6 +16,9 @@ variables:
 terraform:
   stage: terraform
   image: hashicorp/terraform:latest
+  variables:
+    TF_HTTP_USERNAME: "gitlab-ci-token"
+    TF_HTTP_PASSWORD: "${CI_JOB_TOKEN}"
   script:
     - cd terraform
     - terraform init
