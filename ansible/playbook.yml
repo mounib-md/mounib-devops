@@ -271,3 +271,64 @@
     - name: Show ArgoCD password
       debug:
         msg: "ArgoCD admin password: {{ argocd_password.stdout }}"
+############################################
+# 9. CONFIGURE ARGOCD
+############################################
+- name: Configure ArgoCD
+  hosts: master
+  become: yes
+
+  tasks:
+    - name: Get ArgoCD admin password
+      shell: |
+        kubectl -n argocd get secret argocd-initial-admin-secret \
+        -o jsonpath="{.data.password}" | base64 -d
+      register: argocd_password
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Get ArgoCD NodePort
+      shell: |
+        kubectl get svc argocd-server -n argocd \
+        -o jsonpath="{.spec.ports[1].nodePort}"
+      register: argocd_port
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Install ArgoCD CLI
+      shell: |
+        curl -sSL -o /usr/local/bin/argocd \
+        https://github.com/argoproj/argo-cd/releases/download/v2.10.7/argocd-linux-amd64
+        chmod +x /usr/local/bin/argocd
+
+    - name: Login to ArgoCD
+      shell: |
+        argocd login localhost:{{ argocd_port.stdout }} \
+        --username admin \
+        --password {{ argocd_password.stdout }} \
+        --insecure
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Add GitLab repo to ArgoCD
+      shell: |
+        argocd repo add https://devops-gitlab.topnet.tn/mounib/mounib.git \
+        --username oauth2 \
+        --password {{ gitlab_token }} \
+        --insecure-skip-server-verification
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Create nginx-app in ArgoCD
+      shell: |
+        argocd app create nginx-app \
+        --repo https://devops-gitlab.topnet.tn/mounib/mounib.git \
+        --path helm-chart \
+        --dest-server https://kubernetes.default.svc \
+        --dest-namespace default \
+        --sync-policy automated \
+        --self-heal \
+        --insecure
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      ignore_errors: yes
