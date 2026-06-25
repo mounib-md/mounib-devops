@@ -80,7 +80,7 @@ deploy:
   script:
     - "git config --global user.email 'milibilel@gmail.com'"
     - "git config --global user.name 'Bilel Mili'"
-    - sed -i "s/tag:.*/tag: $CI_COMMIT_SHA/" helm-chart/values.yaml
+    - "sed -i 's/tag:.*/tag: '"$CI_COMMIT_SHA"'/' helm-chart/values.yaml"
     - "git add helm-chart/values.yaml"
     - "git diff --quiet || git commit -m 'update image ${CI_COMMIT_SHA}'"
     - "git remote set-url origin https://oauth2:${GITLAB_TOKEN}@devops-gitlab.topnet.tn/mounib/mounib.git"
