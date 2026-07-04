@@ -342,3 +342,87 @@
       environment:
         KUBECONFIG: /etc/kubernetes/admin.conf
       ignore_errors: yes
+############################################
+# 10. INSTALL HELM (SI ABSENT)
+############################################
+- name: Install Helm
+  hosts: master
+  become: yes
+
+  tasks:
+    - name: Check if Helm exists
+      stat:
+        path: /usr/local/bin/helm
+      register: helm_exists
+
+    - name: Install Helm
+      when: not helm_exists.stat.exists
+      shell: |
+        curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+
+############################################
+# 11. KUBE-PROMETHEUS-STACK (GRAFANA + PROMETHEUS)
+############################################
+- name: Install kube-prometheus-stack
+  hosts: master
+  become: yes
+
+  tasks:
+    - name: Add Helm repo prometheus-community
+      command: helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Update Helm repos
+      command: helm repo update
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Check if kube-prometheus-stack is already installed
+      command: helm status kube-prometheus -n monitoring
+      register: kube_prometheus_status
+      changed_when: false
+      failed_when: false
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+    - name: Copy values.yaml for kube-prometheus-stack
+      copy:
+        src: files/values-monitoring.yaml
+        dest: /tmp/values-monitoring.yaml
+      when: kube_prometheus_status.rc != 0
+    - name: Inject Grafana admin password
+      replace:
+        path: /tmp/values-monitoring.yaml
+        regexp: '__GRAFANA_ADMIN_PASSWORD__'
+        replace: "{{ grafana_admin_password }}"
+      when: kube_prometheus_status.rc != 0
+
+    - name: Install kube-prometheus-stack (Helm)
+      command: >
+        helm install kube-prometheus prometheus-community/kube-prometheus-stack
+        --namespace monitoring --create-namespace
+        -f /tmp/values-monitoring.yaml
+      when: kube_prometheus_status.rc != 0
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+
+
+############################################
+# 12. SERVICEMONITOR ARGOCD
+############################################
+- name: Deploy ServiceMonitor for ArgoCD
+  hosts: master
+  become: yes
+
+  tasks:
+    - name: Copy ServiceMonitor manifest
+      copy:
+        src: files/servicemonitor-argocd.yaml
+        dest: /tmp/servicemonitor-argocd.yaml
+
+    - name: Apply ServiceMonitor
+      command: kubectl apply -f /tmp/servicemonitor-argocd.yaml
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf

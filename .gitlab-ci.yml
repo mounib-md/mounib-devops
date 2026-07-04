@@ -50,8 +50,7 @@ ansible:
     - sleep 60
     - python3 inventory.py
     - ansible all -i inventory.py -m ping
-    - ansible-playbook -i inventory.py playbook.yml --extra-vars "gitlab_token=${GITLAB_TOKEN}"
-
+    - ansible-playbook -i inventory.py playbook.yml --extra-vars "gitlab_token=${GITLAB_TOKEN} grafana_admin_password=${GRAFANA_ADMIN_PASSWORD}"
 ############################################
 # BUILD DOCKER
 ############################################
