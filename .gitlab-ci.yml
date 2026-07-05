@@ -81,7 +81,7 @@ deploy:
     - "git config --global user.name 'Bilel Mili'"
     - CI_COMMIT_SHA=$CI_COMMIT_SHA sh update_tag.sh
     - "git add helm-chart/values.yaml"
-    - git commit -m "update image $CI_COMMIT_SHA" || true
+    - git commit -m "update image $CI_COMMIT_SHA [skip ci]" || true
     - "git remote set-url origin https://oauth2:${GITLAB_TOKEN}@devops-gitlab.topnet.tn/mounib/mounib.git"
     - "git push origin HEAD:main"
 
