@@ -1,4 +1,4 @@
 image:
   repository: milibilel/nginx-app
-  tag: f9cff1191a078426a9e3ca3117eaed9929bd3b70
+  tag: f32961f01f9974650bc60f33cf7e838a1a1d66c2
 replicaCount: 2
